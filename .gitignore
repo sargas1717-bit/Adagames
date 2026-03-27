@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+node_modules/
+# adagames_data.json  <-- Comentado para incluir datos iniciales por defecto, descomentar si se prefiere ignorar

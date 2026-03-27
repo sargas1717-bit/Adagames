@@ -1,0 +1,197 @@
+[
+    {
+        "id": "1772513081047",
+        "name": "RoboTitans",
+        "weight": 150,
+        "phase1": {
+            "round1": [
+                {
+                    "percent": 15,
+                    "time": 0
+                },
+                {
+                    "percent": 56,
+                    "time": 75
+                },
+                {
+                    "percent": 46,
+                    "time": 116
+                }
+            ],
+            "round2": [
+                {
+                    "percent": 96,
+                    "time": 72
+                },
+                {
+                    "percent": 38,
+                    "time": 116
+                },
+                {
+                    "percent": 95,
+                    "time": 58
+                }
+            ],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513092174",
+        "name": "CyberKnights",
+        "weight": 230,
+        "phase1": {
+            "round1": [
+                {
+                    "percent": 15,
+                    "time": 80
+                },
+                {
+                    "percent": 85,
+                    "time": 118
+                },
+                {
+                    "percent": 87,
+                    "time": 90
+                }
+            ],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513102500",
+        "name": "Delta Bots",
+        "weight": 160,
+        "phase1": {
+            "round1": [
+                {
+                    "percent": 56,
+                    "time": 72
+                },
+                {
+                    "percent": 23,
+                    "time": 120
+                },
+                {
+                    "percent": 58,
+                    "time": 72
+                }
+            ],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513115400",
+        "name": "Circuit Breakers",
+        "weight": 185,
+        "phase1": {
+            "round1": [
+                {
+                    "percent": 12,
+                    "time": 90
+                }
+            ],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513128900",
+        "name": "Mecha Dragons",
+        "weight": 210,
+        "phase1": {
+            "round1": [
+                {
+                    "percent": 99,
+                    "time": 116
+                },
+                {
+                    "percent": 78,
+                    "time": 61
+                },
+                {
+                    "percent": 85,
+                    "time": 75
+                }
+            ],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513139200",
+        "name": "Iron Pulse",
+        "weight": 175,
+        "phase1": {
+            "round1": [
+                {
+                    "percent": 100,
+                    "time": 71
+                }
+            ],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513145500",
+        "name": "Nano Squad",
+        "weight": 140,
+        "phase1": {
+            "round1": [],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513158700",
+        "name": "Void Runners",
+        "weight": 195,
+        "phase1": {
+            "round1": [],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513162100",
+        "name": "Quantum Gear",
+        "weight": 220,
+        "phase1": {
+            "round1": [],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    },
+    {
+        "id": "1772513174400",
+        "name": "Storm Bots",
+        "weight": 205,
+        "phase1": {
+            "round1": [],
+            "round2": [],
+            "round3": []
+        },
+        "phase2": [],
+        "suddenDeath": null
+    }
+]

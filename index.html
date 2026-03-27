@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADAGAMES - Dashboard de Puntuación</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 text-gray-900">
+    <!-- Contenedor para errores críticos -->
+    <div id="error-overlay"
+        style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; color:white; padding:20px; font-family:monospace; overflow:auto;">
+        <h1 style="color:#ff5f57;">⚠️ ERROR CRÍTICO DETECTADO</h1>
+        <p>El sistema ha fallado. Por favor, toma una foto de este error y envíalo:</p>
+        <pre id="error-message"
+            style="background:#1e1e1e; padding:15px; border-radius:8px; border:1px solid #333; margin-top:10px;"></pre>
+        <button onclick="location.reload()"
+            style="background:#42a5f5; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer; margin-top:20px;">Reiniciar
+            Web</button>
+    </div>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Capturador de errores global para el dashboard
+        window.onerror = function (message, source, lineno, colno, error) {
+            const overlay = document.getElementById('error-overlay');
+            const msgBox = document.getElementById('error-message');
+            overlay.style.display = 'block';
+            overlay.style.backgroundColor = 'rgba(0,0,0,0.9)';
+            msgBox.textContent = `MENSAJE: ${message}\nLINEA: ${lineno}\nCOLUMNA: ${colno}\nERROR: ${error?.stack || 'Desconocido'}`;
+            return false;
+        };
+
+        const { useState, useMemo, useEffect, useRef } = React;
+
+        // --- UTILIDADES ---
+        const formatTime = (seconds) => {
+            if (seconds === Infinity || seconds === undefined || isNaN(seconds) || seconds === null) return "--:--";
+            try {
+                const total = Math.max(0, parseInt(seconds));
+                const m = Math.floor(total / 60);
+                const s = total % 60;
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            } catch (e) { return "--:--"; }
+        };
+
+        const getBestAttempt = (attempts) => {
+            if (!Array.isArray(attempts) || attempts.length === 0) return { percent: 0, time: Infinity, isSet: false };
+            try {
+                return attempts.reduce((best, current) => {
+                    const p = parseInt(current?.percent) || 0;
+                    const t = parseInt(current?.time) || Infinity;
+                    if (p > best.percent) return { percent: p, time: t, isSet: true };
+                    if (p === best.percent && t < best.time) return { percent: p, time: t, isSet: true };
+                    return best;
+                }, { percent: 0, time: Infinity, isSet: false });
+            } catch (e) { return { percent: 0, time: Infinity, isSet: false }; }
+        };
+
+        // --- COMPONENTES ICONO (SIMPLIFICADOS) ---
+        const Icon = ({ name, className = "w-5 h-5", ...props }) => {
+            useEffect(() => {
+                if (window.lucide) {
+                    try { lucide.createIcons(); } catch (e) { }
+                }
+            }, [name]);
+            return <i data-lucide={name} className={className} {...props}></i>;
+        };
+
+        // --- VISTAS ---
+
+        const TeamsView = ({ teams = [], addTeam, deleteTeam, exportBackup, copyToClipboard, importBackup }) => {
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                            <Icon name="plus" className="w-5 h-5 text-indigo-600" /> Registrar Nuevo Equipo
+                        </h2>
+                        <form onSubmit={addTeam} className="flex flex-col md:flex-row gap-4 items-end">
+                            <div className="flex-1 w-full">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del Equipo</label>
+                                <input name="name" type="text" required className="w-full border border-gray-300 rounded-lg p-2.5 outline-none" placeholder="Ej. RoboTitans" />
+                            </div>
+                            <div className="w-full md:w-48">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Peso (g)</label>
+                                <input name="weight" type="number" step="0.1" required className="w-full border border-gray-300 rounded-lg p-2.5 outline-none" placeholder="500" />
+                            </div>
+                            <button type="submit" className="bg-indigo-600 text-white font-medium py-2.5 px-6 rounded-lg">Añadir</button>
+                        </form>
+                    </div>
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <table className="w-full text-left">
+                            <thead className="bg-gray-50 border-b">
+                                <tr><th className="p-4">Equipo</th><th className="p-4">Peso</th><th className="p-4 text-right">Borrar</th></tr>
+                            </thead>
+                            <tbody>
+                                {(!teams || teams.length === 0) ? <tr><td colSpan="3" className="p-8 text-center text-gray-400">No hay equipos.</td></tr> :
+                                    teams.map(t => (
+                                        <tr key={t?.id || Math.random()} className="border-b">
+                                            <td className="p-4 font-medium">{t?.name || '---'}</td>
+                                            <td className="p-4">{t?.weight || 0}g</td>
+                                            <td className="p-4 text-right">
+                                                <button onClick={() => deleteTeam(t.id)} className="text-red-500 p-2"><Icon name="trash-2" /></button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        const Phase1View = ({ teams = [], addAttempt }) => {
+            const [selectedRound, setSelectedRound] = useState('round1');
+            const [selectedTeam, setSelectedTeam] = useState('');
+
+            const teamData = Array.isArray(teams) ? teams.find(t => t.id === selectedTeam) : null;
+            const roundAttempts = teamData?.phase1?.[selectedRound] || [];
+            const hasFinishedRound = roundAttempts.length >= 3 || roundAttempts.some(a => a?.percent === 100);
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-1 border-r pr-6">
+                        <div className="bg-white p-5 rounded-xl border mb-4">
+                            <label className="block text-xs font-bold text-gray-500 mb-1">RONDA</label>
+                            <select value={selectedRound} onChange={(e) => setSelectedRound(e.target.value)} className="w-full mb-4 border rounded-lg p-2.5">
+                                <option value="round1">Ronda 1</option>
+                                <option value="round2">Ronda 2</option>
+                                <option value="round3">Ronda 3</option>
+                            </select>
+                            <label className="block text-xs font-bold text-gray-500 mb-1">EQUIPO</label>
+                            <select value={selectedTeam} onChange={(e) => setSelectedTeam(e.target.value)} className="w-full border rounded-lg p-2.5">
+                                <option value="">-- Seleccionar --</option>
+                                {Array.isArray(teams) && teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="lg:col-span-2">
+                        {(selectedTeam && teamData) ? (
+                            <div className="bg-white p-6 rounded-xl border shadow-sm">
+                                <h3 className="text-xl font-black mb-4">{teamData.name}</h3>
+                                {!hasFinishedRound ? (
+                                    <form onSubmit={(e) => {
+                                        e.preventDefault();
+                                        const p = parseInt(e.target.p.value);
+                                        const t = (parseInt(e.target.m.value) || 0) * 60 + (parseInt(e.target.s.value) || 0);
+                                        addAttempt(selectedTeam, 1, selectedRound, p, t);
+                                        e.target.reset();
+                                    }} className="grid grid-cols-3 gap-2 bg-indigo-50 p-4 rounded-lg items-end mb-6">
+                                        <div><label className="text-[10px] font-bold">%</label><input name="p" type="number" required className="w-full border p-2 rounded" /></div>
+                                        <div><label className="text-[10px] font-bold">T (m:s)</label>
+                                            <div className="flex gap-1">
+                                                <input name="m" type="number" placeholder="m" className="w-full border p-2 rounded" />
+                                                <input name="s" type="number" placeholder="s" className="w-full border p-2 rounded" />
+                                            </div>
+                                        </div>
+                                        <button className="bg-indigo-600 text-white p-2 rounded font-bold">OK</button>
+                                    </form>
+                                ) : <div className="p-4 bg-green-50 text-green-700 font-bold rounded-lg mb-4">Ronda Finalizada</div>}
+                                <div className="space-y-2">
+                                    {roundAttempts.map((a, i) => (
+                                        <div key={i} className="flex justify-between border-b py-2 text-sm italic">
+                                            <span>Intento {i + 1}</span>
+                                            <span className="font-bold text-indigo-600">{a.percent}% - {formatTime(a.time)}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : <div className="p-20 text-center text-gray-400 border-2 border-dashed rounded-xl">Seleccione un equipo para calificar</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        const Phase2View = ({ teams = [], top3Teams = [], addAttempt, setSuddenDeath }) => {
+            const [selectedTeam, setSelectedTeam] = useState('');
+            const teamData = top3Teams.find(t => t.id === selectedTeam);
+            if (teams.length < 3) return <div className="p-12 text-center">Mínimo 3 equipos requeridos.</div>;
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-1 space-y-2">
+                        {top3Teams.map((t, idx) => (
+                            <button key={t.id} onClick={() => setSelectedTeam(t.id)} className={`w-full text-left p-4 rounded-xl font-bold flex justify-between ${selectedTeam === t.id ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white border text-gray-600'}`}>
+                                <span>{idx + 1}. {t.name}</span> <Icon name="chevron-right" />
+                            </button>
+                        ))}
+                    </div>
+                    <div className="lg:col-span-2">
+                        {teamData ? (
+                            <div className="bg-white p-6 rounded-xl border shadow-sm">
+                                <h3 className="text-xl font-black mb-6">Gran Final: {teamData.name}</h3>
+                                <form onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const p = parseInt(e.target.p.value);
+                                    const t = (parseInt(e.target.m.value) || 0) * 60 + (parseInt(e.target.s.value) || 0);
+                                    addAttempt(selectedTeam, 2, null, p, t);
+                                    e.target.reset();
+                                }} className="grid grid-cols-3 gap-4 mb-8">
+                                    <div><label className="text-xs font-bold">%</label><input name="p" type="number" className="w-full border p-2 rounded" /></div>
+                                    <div className="col-span-1"><label className="text-xs font-bold">Tiempo</label>
+                                        <div className="flex gap-1">
+                                            <input name="m" type="number" placeholder="m" className="w-full border p-2 rounded" />
+                                            <input name="s" type="number" placeholder="s" className="w-full border p-2 rounded" />
+                                        </div>
+                                    </div>
+                                    <button className="bg-indigo-600 text-white p-2 rounded font-bold h-10 mt-5">Guardar</button>
+                                </form>
+                                <div className="border-t pt-4">
+                                    <h4 className="text-xs font-bold text-red-500 mb-2">MUERTE SÚBITA (Empates)</h4>
+                                    <form onSubmit={(e) => {
+                                        e.preventDefault();
+                                        setSuddenDeath(selectedTeam, parseInt(e.target.p.value), (parseInt(e.target.m.value) || 0) * 60 + (parseInt(e.target.s.value) || 0));
+                                        alert("MS Guardada");
+                                    }} className="flex gap-2">
+                                        <input name="p" type="number" placeholder="%" className="w-20 border p-2 rounded" />
+                                        <input name="m" type="number" placeholder="m" className="w-16 border p-2 rounded" />
+                                        <input name="s" type="number" placeholder="s" className="w-16 border p-2 rounded" />
+                                        <button className="bg-red-500 text-white px-4 rounded font-bold">Set MS</button>
+                                    </form>
+                                </div>
+                            </div>
+                        ) : <div className="p-20 text-center text-gray-300">Seleccione un finalista</div>}
+                    </div>
+                </div>
+            );
+        }
+
+        const LeaderboardView = ({ phase1Standings = [], phase2Standings = [] }) => {
+            return (
+                <div className="space-y-8 animate-fade-in">
+                    <div className="bg-white rounded-xl shadow-lg border overflow-hidden">
+                        <div className="bg-indigo-600 p-4 text-white font-bold">🏆 Podio Final</div>
+                        <table className="w-full text-left">
+                            <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-500">
+                                <tr><th className="p-4">Pos</th><th className="p-4">Equipo</th><th className="p-4 text-center">Mejor Recorrido (%)</th><th className="p-4">Tiempo / MS / Peso</th></tr>
+                            </thead>
+                            <tbody>
+                                {phase2Standings.map((t, i) => (
+                                    <tr key={t.id} className={`border-b ${i === 0 ? 'bg-amber-50' : ''}`}>
+                                        <td className="p-4 font-black">{i + 1}°</td>
+                                        <td className="p-4 font-bold">{t.name}</td>
+                                        <td className="p-4 text-center text-xl font-black text-indigo-600">{t.isSet ? `${t.bestFinalPercent}%` : '-'}</td>
+                                        <td className="p-4 text-xs text-slate-400">{t.isSet ? formatTime(t.bestFinalTime) : '-'} / {t.suddenDeath ? `${t.suddenDeath.percent}%` : '-'} / {t.weight}g</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="bg-white rounded-xl border overflow-hidden">
+                        <div className="bg-slate-100 p-3 font-bold text-sm">📊 Ranking Eliminatorias (Fase 1)</div>
+                        <table className="w-full text-xs">
+                            <thead className="bg-slate-50 border-b">
+                                <tr><th className="p-3">Pos</th><th className="p-3">Equipo</th><th className="p-3 text-center">R1</th><th className="p-3 text-center">R2</th><th className="p-3 text-center">R3</th><th className="p-3 text-center">Total %</th></tr>
+                            </thead>
+                            <tbody>
+                                {phase1Standings.map((t, i) => (
+                                    <tr key={t.id} className="border-b">
+                                        <td className="p-3 font-bold">{i + 1}</td>
+                                        <td className="p-3">{t.name}</td>
+                                        <td className="p-3 text-center">{t.bestR1?.percent}%</td>
+                                        <td className="p-3 text-center">{t.bestR2?.percent}%</td>
+                                        <td className="p-3 text-center">{t.bestR3?.percent}%</td>
+                                        <td className="p-3 text-center font-bold text-indigo-600">{t.totalPercent}%</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- COMPONENTE PRINCIPAL ---
+        function AdaGamesDashboard() {
+            const [activeTab, setActiveTab] = useState('teams');
+            const [teams, setTeams] = useState([]);
+            const isUpdating = useRef(false);
+
+            useEffect(() => {
+                if (window.lucide) lucide.createIcons();
+            }, []);
+
+            const syncRefresh = () => {
+                if (isUpdating.current) return;
+                fetch('/api/data')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (!isUpdating.current && Array.isArray(data)) {
+                            setTeams(prev => JSON.stringify(prev) === JSON.stringify(data) ? prev : data);
+                        }
+                    }).catch(() => { });
+            };
+
+            useEffect(() => {
+                try {
+                    const saved = localStorage.getItem('adagames_teams');
+                    if (saved) {
+                        const p = JSON.parse(saved);
+                        if (Array.isArray(p)) setTeams(p);
+                    }
+                } catch (e) { }
+                syncRefresh();
+                const it = setInterval(syncRefresh, 5000);
+                return () => clearInterval(it);
+            }, []);
+
+            useEffect(() => {
+                if (!teams || teams.length === 0) return;
+                localStorage.setItem('adagames_teams', JSON.stringify(teams));
+                const tid = setTimeout(() => {
+                    isUpdating.current = true;
+                    fetch('/api/data', { method: 'POST', body: JSON.stringify(teams), headers: { 'Content-type': 'application/json' } })
+                        .finally(() => { setTimeout(() => { isUpdating.current = false; }, 2000); });
+                }, 1000);
+                return () => clearTimeout(tid);
+            }, [teams]);
+
+            // Handlers
+            const addTeam = (e) => {
+                e.preventDefault();
+                const f = new FormData(e.target);
+                const n = f.get('name'), w = parseFloat(f.get('weight'));
+                if (!n) return;
+                setTeams([...teams, { id: Date.now().toString(), name: n, weight: w, phase1: { round1: [], round2: [], round3: [] }, phase2: [], suddenDeath: null }]);
+                e.target.reset();
+            };
+            const deleteTeam = (id) => (window.confirm('¿Borrar?') && setTeams(teams.filter(t => t.id !== id)));
+            const addAttempt = (tid, ph, r, p, t) => {
+                setTeams(prev => prev.map(o => {
+                    if (o.id !== tid) return o;
+                    const no = JSON.parse(JSON.stringify(o));
+                    if (ph === 1) {
+                        if (!no.phase1) no.phase1 = { round1: [], round2: [], round3: [] };
+                        no.phase1[r] = [...(no.phase1[r] || []), { percent: p, time: t }];
+                    } else {
+                        no.phase2 = [...(no.phase2 || []), { percent: p, time: t }];
+                    }
+                    return no;
+                }));
+            };
+            const setSuddenDeath = (tid, p, t) => setTeams(prev => prev.map(o => (o.id === tid ? { ...o, suddenDeath: { percent: p, time: t } } : o)));
+
+            // Rankings
+            const phase1Standings = useMemo(() => {
+                if (!Array.isArray(teams)) return [];
+                return teams.map(t => {
+                    const p1 = t.phase1 || { round1: [], round2: [], round3: [] };
+                    const b1 = getBestAttempt(p1.round1), b2 = getBestAttempt(p1.round2), b3 = getBestAttempt(p1.round3);
+                    const totalP = (b1.percent || 0) + (b2.percent || 0) + (b3.percent || 0);
+                    const totalT = (b1.isSet ? b1.time : 0) + (b2.isSet ? b2.time : 0) + (b3.isSet ? b3.time : 0);
+                    return { ...t, totalPercent: totalP, totalTime: totalT, bestR1: b1, bestR2: b2, bestR3: b3 };
+                }).sort((a, b) => (b.totalPercent - a.totalPercent) || (a.totalTime - b.totalTime));
+            }, [teams]);
+
+            const top3 = phase1Standings.slice(0, 3);
+
+            const phase2Standings = useMemo(() => {
+                return top3.map(t => {
+                    const bf = getBestAttempt(t.phase2 || []);
+                    return { ...t, bestFinalPercent: bf.percent, bestFinalTime: bf.time, isSet: bf.isSet };
+                }).sort((a, b) => (b.bestFinalPercent - a.bestFinalPercent) || (a.bestFinalTime - b.bestFinalTime) || (a.totalTime - b.totalTime));
+            }, [top3]);
+
+            return (
+                <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+                    <aside className="w-full md:w-64 bg-slate-900 text-slate-400 p-6 flex flex-col gap-4">
+                        <h1 className="text-xl font-black text-white flex items-center gap-2"><Icon name="activity" /> ADAGAMES</h1>
+                        <nav className="flex flex-col gap-2 flex-1">
+                            {[{ id: 'teams', l: 'Equipos', i: 'users' }, { id: 'phase1', l: 'Eliminatorias', i: 'flag' }, { id: 'phase2', l: 'Gran Final', i: 'trophy' }, { id: 'leaderboard', l: 'Podio', i: 'medal' }].map(tab => (
+                                <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-3 p-3 rounded-lg font-bold text-sm ${activeTab === tab.id ? 'bg-indigo-600 text-white shadow-lg' : 'hover:bg-slate-800'}`}>
+                                    <Icon name={tab.i} /> {tab.l}
+                                </button>
+                            ))}
+                        </nav>
+                        <div className="text-[10px] uppercase font-bold text-slate-700">v4.0 Diagnostic</div>
+                    </aside>
+                    <main className="flex-1 p-6 md:p-12 overflow-auto">
+                        <header className="mb-10 flex justify-between items-center text-[10px] font-black uppercase text-slate-400">
+                            <div>PANEL <Icon name="chevron-right" className="inline w-3 h-3" /> <span className="text-indigo-600">{activeTab}</span></div>
+                            <div className="flex items-center gap-1 text-green-500 animate-pulse"><Icon name="activity" className="w-3 h-3" /> SYNC OK</div>
+                        </header>
+                        {activeTab === 'teams' && <TeamsView teams={teams} addTeam={addTeam} deleteTeam={deleteTeam} />}
+                        {activeTab === 'phase1' && <Phase1View teams={teams} addAttempt={addAttempt} />}
+                        {activeTab === 'phase2' && <Phase2View teams={teams} top3Teams={top3} addAttempt={addAttempt} setSuddenDeath={setSuddenDeath} />}
+                        {activeTab === 'leaderboard' && <LeaderboardView phase1Standings={phase1Standings} phase2Standings={phase2Standings} />}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<AdaGamesDashboard />);
+    </script>
+</body>
+
+</html>
